@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>My-Chat</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div class="app-container">
+
+    <!-- ==================== 1. FIRST-TIME LOGIN SCREEN ==================== -->
+    <div id="authScreen" class="screen auth-screen hidden">
+      <div class="auth-card">
+        <div class="auth-logo">
+          <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+          </svg>
+        </div>
+        <h1>My-Chat</h1>
+        <p class="auth-sub">Ekbar account khule nao, tarpor bondhuder sathe live chat shuru koro</p>
+        <div class="field-group">
+          <label>Tomar Naam</label>
+          <input type="text" id="loginName" placeholder="Jemon: Jayanta" autocomplete="off" />
+        </div>
+        <div class="field-group">
+          <label>Unique User ID / Phone Number</label>
+          <input type="text" id="loginId" placeholder="Jemon: jayanta970" autocomplete="off" />
+        </div>
+        <button class="btn-primary" onclick="registerUser()">Get Started</button>
+      </div>
+    </div>
+
+    <!-- ==================== 2. HOME SCREEN ==================== -->
+    <div id="homeScreen" class="screen hidden">
+      <header class="top-bar">
+        <div class="brand-wrap">
+          <span class="brand-dot"></span>
+          <h2 class="brand-title">My-Chat</h2>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" onclick="toggleHomeSearch()" aria-label="Search">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+          <button class="icon-btn" onclick="toggleDarkMode()" aria-label="Theme">
+            <svg id="themeIcon" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="searchBar" class="search-bar hidden">
+        <input type="text" id="searchInput" placeholder="Chat ba bondhu khujo..." oninput="renderChatList()" />
+        <button class="icon-btn small" onclick="toggleHomeSearch()">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- TAB 1: CHATS -->
+      <section id="chatsTab" class="tab-content active">
+        <div class="filter-bar">
+          <button class="chip active" id="chip-all" onclick="setChatFilter('all')">All</button>
+          <button class="chip" id="chip-unread" onclick="setChatFilter('unread')">Unread</button>
+          <button class="chip" id="chip-groups" onclick="setChatFilter('groups')">Groups</button>
+        </div>
+
+        <div id="emptyChatState" class="empty-state">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </div>
+          <p>Kono chat nei</p>
+          <span>Nicher button-e tap kore notun bondhu ba group add koro</span>
+        </div>
+
+        <div id="chatList" class="list-container"></div>
+
+        <button class="fab-btn" onclick="openNewChatModal()" aria-label="New Chat">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+      </section>
+
+      <!-- TAB 2: STORIES / STATUS -->
+      <section id="statusTab" class="tab-content">
+        <div class="status-card" onclick="handleMyStatusClick()">
+          <div class="avatar my-avatar" id="myStatusAvatarWrap">
+            <span id="myStatusAvatar">U</span>
+            <span class="add-ring">+</span>
+          </div>
+          <div class="item-info">
+            <h4>My Story</h4>
+            <p id="myStatusSub">Tap kore notun status dao</p>
+          </div>
+          <button class="mini-pill-btn" onclick="openAddStatusModal(event)">+ Add</button>
+        </div>
+
+        <div class="section-label">Recent Stories (24h)</div>
+        <div id="statusList" class="list-container"></div>
+      </section>
+
+      <!-- TAB 3: PROFILE & SETTINGS -->
+      <section id="profileTab" class="tab-content">
+        <div class="profile-hero">
+          <label class="dp-upload-wrap" for="dpInput">
+            <div class="profile-pic" id="profileAvatar">U</div>
+            <span class="dp-edit-tag">Edit DP</span>
+          </label>
+          <input type="file" id="dpInput" accept="image/*" class="hidden" onchange="handleDpUpload(event)" />
+
+          <div class="id-pill" onclick="copyUserId()">
+            <span>ID: <strong id="displayUserId">-</strong></span>
+            <small>Tap to copy</small>
+          </div>
+
+          <div class="field-group">
+            <label>Name</label>
+            <input type="text" id="userNameInput" placeholder="Tomar naam" />
+          </div>
+          <div class="field-group">
+            <label>About (Bio)</label>
+            <input type="text" id="userAboutInput" placeholder="Hey! I am using My-Chat." />
+          </div>
+          <button class="btn-primary" onclick="saveProfile()">Save Changes</button>
+        </div>
+
+        <div class="settings-box">
+          <div class="setting-row" onclick="openStarredModal()">
+            <span>Starred Messages</span>
+            <span class="muted-val">&#8250;</span>
+          </div>
+          <div class="setting-row">
+            <span>Show Last Seen & Online</span>
+            <input type="checkbox" id="toggleLastSeen" class="switch" onchange="savePrivacy()" checked />
+          </div>
+          <div class="setting-row">
+            <span>Read Receipts (Seen Ticks)</span>
+            <input type="checkbox" id="toggleReadReceipts" class="switch" onchange="savePrivacy()" checked />
+          </div>
+          <div class="setting-row" onclick="toggleDarkMode()">
+            <span>Dark Theme</span>
+            <span id="darkModeLabel" class="muted-val">Off</span>
+          </div>
+          <div class="setting-row danger" onclick="logoutUser()">
+            <span>Log Out / Switch Account</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- BOTTOM NAVIGATION -->
+      <nav class="bottom-nav">
+        <button class="nav-btn active" id="nav-chats" onclick="switchTab('chats')">
+          <div class="nav-pill">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </div>
+          <span>Chats</span>
+        </button>
+
+        <button class="nav-btn" id="nav-status" onclick="switchTab('status')">
+          <div class="nav-pill">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polygon points="10 8 16 12 10 16 10 8" fill="currentColor"></polygon>
+            </svg>
+          </div>
+          <span>Stories</span>
+        </button>
+
+        <button class="nav-btn" id="nav-profile" onclick="switchTab('profile')">
+          <div class="nav-pill">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <span>Profile</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ==================== 3. CHAT SCREEN ==================== -->
+    <div id="chatScreen" class="screen hidden">
+      <header class="chat-header">
+        <div class="chat-header-left">
+          <button class="icon-btn" onclick="closeChat()" aria-label="Back">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <div class="avatar small-av" id="activeChatAvatar">F</div>
+          <div class="chat-user-meta">
+            <h3 id="activeChatName">Friend</h3>
+            <p id="activeChatStatus">offline</p>
+          </div>
+        </div>
+
+        <div class="chat-header-right">
+          <button class="icon-btn" onclick="toggleChatSearch()" aria-label="Search in chat">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+          <div class="menu-wrap">
+            <button class="icon-btn" onclick="toggleChatMenu()" aria-label="Options">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                <circle cx="12" cy="5" r="2"></circle>
+                <circle cx="12" cy="12" r="2"></circle>
+                <circle cx="12" cy="19" r="2"></circle>
+              </svg>
+            </button>
+            <div id="chatDropdown" class="dropdown-menu hidden">
+              <button id="pinMenuBtn" onclick="togglePinChat()">Pin Chat</button>
+              <button onclick="cycleWallpaper()">Change Wallpaper</button>
+              <button class="danger-text" onclick="deleteCurrentChat()">Delete Chat</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div id="chatSearchBar" class="search-bar hidden">
+        <input type="text" id="chatSearchInput" placeholder="Message khujo..." oninput="renderMessages()" />
+        <button class="icon-btn small" onclick="toggleChatSearch()">&#10005;</button>
+      </div>
+
+      <div class="chat-box wp-0" id="chatBox"></div>
+
+      <!-- Reply / Edit Preview Banner -->
+      <div id="replyPreview" class="reply-preview hidden">
+        <div class="reply-preview-body">
+          <strong id="replyPreviewSender">Replying</strong>
+          <span id="replyPreviewText">...</span>
+        </div>
+        <button class="icon-btn small" onclick="cancelReplyOrEdit()">&#10005;</button>
+      </div>
+
+      <!-- Quick Emoji Picker -->
+      <div id="emojiBar" class="emoji-bar hidden">
+        <button onclick="insertEmoji('😀')">😀</button>
+        <button onclick="insertEmoji('😂')">😂</button>
+        <button onclick="insertEmoji('❤️')">❤️</button>
+        <button onclick="insertEmoji('🔥')">🔥</button>
+        <button onclick="insertEmoji('👍')">👍</button>
+        <button onclick="insertEmoji('🙌')">🙌</button>
+        <button onclick="insertEmoji('😮')">😮</button>
+        <button onclick="insertEmoji('😢')">😢</button>
+        <button onclick="insertEmoji('🎉')">🎉</button>
+        <button onclick="insertEmoji('🙏')">🙏</button>
+      </div>
+
+      <!-- Bottom Message Input -->
+      <div class="input-area">
+        <button class="icon-btn" onclick="toggleEmojiBar()" aria-label="Emoji">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+            <line x1="9" y1="9" x2="9.01" y2="9"></line>
+            <line x1="15" y1="9" x2="15.01" y2="9"></line>
+          </svg>
+        </button>
+
+        <label class="icon-btn" for="photoInput" aria-label="Photo">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+        </label>
+        <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="sendPhotoMessage(event)" />
+
+        <input type="text" id="msgInput" placeholder="Message likho..." autocomplete="off" oninput="handleTyping()" />
+
+        <button class="icon-btn mic-btn" id="micBtn" onclick="toggleVoiceRecord()" aria-label="Voice">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" y1="19" x2="12" y2="23"></line>
+          </svg>
+        </button>
+
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()" aria-label="Send">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== 4. NEW CHAT / GROUP MODAL ==================== -->
+    <div id="newChatModal" class="dialog-overlay hidden">
+      <div class="dialog-box">
+        <h3 id="modalTitle">New Chat</h3>
+        <label class="checkbox-row">
+          <input type="checkbox" id="isGroupCheck" onchange="toggleGroupInputs()" />
+          <span>Create or Join a Group</span>
+        </label>
+        <div id="directChatInputs" class="modal-fields">
+          <input type="text" id="friendIdInput" placeholder="Bondhur User ID likho..." />
+        </div>
+        <div id="groupChatInputs" class="modal-fields hidden">
+          <input type="text" id="groupNameInput" placeholder="Group-er Naam (jemon: Bondhura)" />
+          <input type="text" id="groupCodeInput" placeholder="Group Code (jemon: gang1)" />
+        </div>
+        <div class="dialog-actions">
+          <button class="btn-text" onclick="closeNewChatModal()">Cancel</button>
+          <button class="btn-primary small" onclick="startNewChat()">Start</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 5. MESSAGE ACTION SHEET ==================== -->
+    <div id="msgActionSheet" class="dialog-overlay hidden" onclick="closeActionSheet()">
+      <div class="action-sheet" onclick="event.stopPropagation()">
+        <div class="react-row">
+          <button onclick="reactToMessage('❤️')">❤️</button>
+          <button onclick="reactToMessage('😂')">😂</button>
+          <button onclick="reactToMessage('👍')">👍</button>
+          <button onclick="reactToMessage('🔥')">🔥</button>
+          <button onclick="reactToMessage('😮')">😮</button>
+          <button onclick="reactToMessage('😢')">😢</button>
+        </div>
+        <button class="sheet-btn" onclick="startReply()">Reply</button>
+        <button class="sheet-btn" id="editMsgBtn" onclick="startEdit()">Edit Message</button>
+        <button class="sheet-btn" id="starMsgBtn" onclick="toggleStarMessage()">Star Message</button>
+        <button class="sheet-btn" onclick="deleteForMe()">Delete for Me</button>
+        <button class="sheet-btn danger-text" id="delEveryoneBtn" onclick="deleteForEveryone()">Delete for Everyone</button>
+      </div>
+    </div>
+
+    <!-- ==================== 6. STARRED MESSAGES MODAL ==================== -->
+    <div id="starredModal" class="dialog-overlay hidden" onclick="closeStarredModal()">
+      <div class="dialog-box" onclick="event.stopPropagation()">
+        <h3>Starred Messages</h3>
+        <div id="starredList" class="starred-list"></div>
+        <div class="dialog-actions">
+          <button class="btn-primary small" onclick="closeStarredModal()">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 7. STORY VIEWER MODAL ==================== -->
+    <div id="statusViewer" class="story-modal hidden">
+      <div class="progress-bg"><div id="statusProgress" class="progress-fill"></div></div>
+      <div class="story-header">
+        <div>
+          <strong id="viewerName">User</strong>
+          <small id="viewerTime">Just now</small>
+        </div>
+        <button class="icon-btn white" onclick="closeStatusViewer()">&#10005;</button>
+      </div>
+      <div class="story-body" id="viewerContent"></div>
+    </div>
+
+    <!-- ==================== 8. ADD STORY MODAL ==================== -->
+    <div id="addStatusModal" class="story-modal hidden">
+      <div class="story-header">
+        <strong>New Story (24h)</strong>
+        <button class="icon-btn white" onclick="closeAddStatusModal()">&#10005;</button>
+      </div>
+      <div class="add-story-body">
+        <div class="color-dots">
+          <button style="background:#6366f1" onclick="setStatusBg('#6366f1')"></button>
+          <button style="background:#ec4899" onclick="setStatusBg('#ec4899')"></button>
+          <button style="background:#0ea5e9" onclick="setStatusBg('#0ea5e9')"></button>
+          <button style="background:#f59e0b" onclick="setStatusBg('#f59e0b')"></button>
+          <button style="background:#1e293b" onclick="setStatusBg('#1e293b')"></button>
+        </div>
+        <img id="statusPhotoPreview" class="story-preview-img hidden" alt="Preview" />
+        <textarea id="newStatusText" placeholder="Ki bhabcho likho..."></textarea>
+        <div class="story-footer-btns">
+          <label class="mini-pill-btn light" for="statusPhotoInput">Add Photo</label>
+          <input type="file" id="statusPhotoInput" accept="image/*" class="hidden" onchange="previewStatusPhoto(event)" />
+          <button class="btn-primary small" onclick="postNewStatus()">Post Story</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Firebase Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
