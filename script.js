@@ -923,5 +923,18 @@ function logoutUser() {
 $("msgInput").addEventListener("keypress", e => {
   if (e.key === "Enter") sendMessage();
 });
+// Scroll korle page reload bondho korar code
+let touchStartY = 0;
+document.addEventListener("touchstart", e => {
+  touchStartY = e.touches[0].clientY;
+}, { passive: true });
+
+document.addEventListener("touchmove", e => {
+  const touchY = e.touches[0].clientY;
+  const scrollable = e.target.closest(".tab-content, .chat-box, .starred-list");
+  if (touchY > touchStartY && (!scrollable || scrollable.scrollTop <= 0)) {
+    e.preventDefault();
+  }
+}, { passive: false });
 
 initApp();
