@@ -391,6 +391,8 @@ function buildMessageHTML(key, msg, mine) {
   return bodyHTML;
 }
 
+const seenSentKeys = new Set();
+
 function renderMessages() {
   const box = $("chatBox");
   const q = ($("chatSearchInput").value || "").toLowerCase();
@@ -401,8 +403,9 @@ function renderMessages() {
 
   const existingMap = new Map();
   Array.from(box.children).forEach(el => {
-    if (existingMap.has(el.dataset.key)) el.remove();
-    else existingMap.set(el.dataset.key, el);
+    const k = el.dataset.key;
+    if (!k || existingMap.has(k)) el.remove();
+    else existingMap.set(k, el);
   });
 
   const validKeys = new Set();
@@ -410,13 +413,15 @@ function renderMessages() {
   let addedNew = false;
 
   Object.entries(activeRoomMessages).forEach(([key, msg]) => {
-    if (deletedForMe.includes(activeRoomId + "_" + key)) return;
+    if (!msg || deletedForMe.includes(activeRoomId + "_" + key)) return;
     if (q && !(msg.text || "").toLowerCase().includes(q)) return;
 
     validKeys.add(key);
     const mine = msg.senderId === currentUser.id;
+    const seenTrackKey = activeRoomId + "_" + key;
 
-    if (isOnline && db && !mine && !msg.seen && currentUser.readReceipts !== false) {
+    if (isOnline && db && !mine && !msg.seen && !seenSentKeys.has(seenTrackKey) && currentUser.readReceipts !== false) {
+      seenSentKeys.add(seenTrackKey);
       unseenKeys.push(key);
     }
 
@@ -455,9 +460,10 @@ function renderMessages() {
       const updates = {};
       unseenKeys.forEach(k => { updates[`${k}/seen`] = true; });
       db.ref("messages/" + roomIdNow).update(updates);
-    }, 0);
+    }, 150);
   }
 }
+
 
 
   existingMap.forEach((el, k) => {
