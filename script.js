@@ -396,9 +396,13 @@ function renderMessages() {
   }
 
   const existingMap = new Map();
-  Array.from(box.children).forEach(el => existingMap.set(el.dataset.key, el));
+  Array.from(box.children).forEach(el => {
+    if (existingMap.has(el.dataset.key)) el.remove();
+    else existingMap.set(el.dataset.key, el);
+  });
 
   const validKeys = new Set();
+  const unseenKeys = [];
   let addedNew = false;
 
   Object.entries(activeRoomMessages).forEach(([key, msg]) => {
@@ -409,7 +413,7 @@ function renderMessages() {
     const mine = msg.senderId === currentUser.id;
 
     if (isOnline && db && !mine && !msg.seen && currentUser.readReceipts !== false) {
-      db.ref(`messages/${activeRoomId}/${key}/seen`).set(true);
+      unseenKeys.push(key);
     }
 
     const cls = `message ${mine ? "sent" : "received"}${msg.deleted ? " deleted" : ""}${msg.reaction ? " has-react" : ""}`;
@@ -432,6 +436,25 @@ function renderMessages() {
       div.innerHTML = buildMessageHTML(key, msg, mine);
     }
   });
+
+  existingMap.forEach((el, k) => {
+    if (!validKeys.has(k)) el.remove();
+  });
+
+  if (addedNew) {
+    box.scrollTop = box.scrollHeight;
+  }
+
+  if (unseenKeys.length > 0 && activeRoomId) {
+    const roomIdNow = activeRoomId;
+    setTimeout(() => {
+      const updates = {};
+      unseenKeys.forEach(k => { updates[`${k}/seen`] = true; });
+      db.ref("messages/" + roomIdNow).update(updates);
+    }, 0);
+  }
+}
+
 
   existingMap.forEach((el, k) => {
     if (!validKeys.has(k)) el.remove();
