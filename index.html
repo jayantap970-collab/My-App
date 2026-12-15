@@ -216,23 +216,36 @@
         </button>
       </section>
 
-      <!-- TAB 2: STORIES / STATUS -->
-      <section id="statusTab" class="tab-content">
-        <div class="status-card" onclick="handleMyStatusClick()">
-          <div class="avatar my-avatar" id="myStatusAvatarWrap">
-            <span id="myStatusAvatar">U</span>
-            <span class="add-ring">+</span>
-          </div>
-          <div class="item-info">
-            <h4>My Story</h4>
-            <p id="myStatusSub">Tap kore notun status dao</p>
-          </div>
-          <button class="mini-pill-btn" onclick="openAddStatusModal(event)">+ Add</button>
-        </div>
+<!-- TAB 2: STORIES / STATUS (WHATSAPP STYLE) -->
+<section id="statusTab" class="tab-content wa-status-tab">
+  <div class="status-card wa-my-card" onclick="handleMyStatusClick()">
+    <div class="wa-ring-wrap" id="myStatusRingWrap">
+      <div class="avatar my-avatar" id="myStatusAvatarWrap">
+        <span id="myStatusAvatar">U</span>
+      </div>
+      <span class="add-ring" id="myStatusAddBadge">+</span>
+    </div>
+    <div class="item-info">
+      <h4>My status</h4>
+      <p id="myStatusSub">Tap to add status update</p>
+    </div>
+    <button id="myStatusMoreBtn" class="wa-more-btn hidden" onclick="openMyStatusList(event)" title="My updates">&#8942;</button>
+  </div>
 
-        <div class="section-label">Recent Stories (24h)</div>
-        <div id="statusList" class="list-container"></div>
-      </section>
+  <div id="recentStatusLabel" class="section-label">Recent updates</div>
+  <div id="statusList" class="list-container"></div>
+
+  <div id="viewedStatusLabel" class="section-label hidden">Viewed updates</div>
+  <div id="viewedStatusList" class="list-container"></div>
+
+  <!-- WhatsApp-style Floating Action Buttons -->
+  <div class="wa-status-fabs">
+    <button class="wa-fab-mini" onclick="openTextStatusModal(event)" title="Text Status">&#9998;</button>
+    <button class="wa-fab-main" onclick="triggerPhotoStatusPicker(event)" title="Photo Status">&#128247;</button>
+  </div>
+  <input type="file" id="statusPhotoInput" accept="image/*" class="hidden" onchange="previewStatusPhoto(event)" />
+</section>
+
 
       <!-- TAB 3: PROFILE & SETTINGS -->
       <section id="profileTab" class="tab-content">
