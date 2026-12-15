@@ -600,29 +600,57 @@ function sendPhotoMessage(e) {
 
 async function toggleVoiceRecord() {
   const btn = $("micBtn");
+  const input = $("msgInput");
+
   if (mediaRecorder && mediaRecorder.state === "recording") {
     mediaRecorder.stop();
     btn.classList.remove("recording");
+    input.placeholder = "Message likho...";
     return;
   }
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return alert("Ei app-e mic support korche na. Chrome browser-e link open kore try koro.");
+  }
+
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     audioChunks = [];
-    mediaRecorder = new MediaRecorder(stream);
-    mediaRecorder.ondataavailable = ev => audioChunks.push(ev.data);
+
+    let mimeType = "";
+    if (typeof MediaRecorder !== "undefined") {
+      if (MediaRecorder.isTypeSupported("audio/webm")) mimeType = "audio/webm";
+      else if (MediaRecorder.isTypeSupported("audio/mp4")) mimeType = "audio/mp4";
+      else if (MediaRecorder.isTypeSupported("audio/ogg")) mimeType = "audio/ogg";
+    }
+
+    mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+    mediaRecorder.ondataavailable = ev => {
+      if (ev.data && ev.data.size > 0) audioChunks.push(ev.data);
+    };
+
     mediaRecorder.onstop = () => {
       stream.getTracks().forEach(t => t.stop());
-      const blob = new Blob(audioChunks, { type: "audio/webm" });
+      if (audioChunks.length === 0) return;
+      const blob = new Blob(audioChunks, { type: mimeType || "audio/webm" });
       const reader = new FileReader();
-      reader.onloadend = () => pushMessagePayload({ audio: reader.result }, "🎤 Voice note");
+      reader.onloadend = () => {
+        pushMessagePayload({ audio: reader.result }, "🎤 Voice note");
+      };
       reader.readAsDataURL(blob);
     };
+
     mediaRecorder.start();
     btn.classList.add("recording");
+    input.placeholder = "Recording... abar mic-e tap koro";
   } catch (err) {
-    alert("Mic permission on koro (HTTPS live link-e voice note bhalo kaj kore).");
+    btn.classList.remove("recording");
+    input.placeholder = "Message likho...";
+    alert("Mic permission off ache (" + err.name + "). App Permissions-e giye Microphone Allow koro.");
   }
 }
+
 
 // ==================== 6. MESSAGE ACTIONS (REPLY, REACT, EDIT, STAR, DELETE) ====================
 function openActionSheet(msgKey) {
