@@ -4,7 +4,7 @@
 const firebaseConfig = {
   apiKey: "AIzaSyDmD5HstP6JaybLsHG_Shua1w4X47UewYs",
   authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+  databaseURL: "https://my-chat-9e35f-default-rtdb.firebaseio.com/",
   projectId: "YOUR_PROJECT_ID",
   storageBucket: "YOUR_PROJECT_ID.appspot.com",
   messagingSenderId: "YOUR_SENDER_ID",
