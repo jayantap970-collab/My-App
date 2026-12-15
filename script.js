@@ -636,7 +636,8 @@ async function toggleVoiceRecord() {
   }
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    return openAudioFallback(input);
+    input.placeholder = "Mic support korche na";
+    return;
   }
 
   try {
@@ -646,9 +647,9 @@ async function toggleVoiceRecord() {
 
     let mimeType = "";
     if (typeof MediaRecorder !== "undefined") {
-      if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) mimeType = "audio/webm;codecs=opus";
-      else if (MediaRecorder.isTypeSupported("audio/webm")) mimeType = "audio/webm";
+      if (MediaRecorder.isTypeSupported("audio/webm")) mimeType = "audio/webm";
       else if (MediaRecorder.isTypeSupported("audio/mp4")) mimeType = "audio/mp4";
+      else if (MediaRecorder.isTypeSupported("audio/ogg")) mimeType = "audio/ogg";
     }
 
     mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
@@ -659,11 +660,12 @@ async function toggleVoiceRecord() {
 
     mediaRecorder.onstop = () => {
       stream.getTracks().forEach(t => t.stop());
-      if (audioChunks.length === 0) {
-        input.placeholder = "Message likho...";
+      const cleanType = (mimeType || mediaRecorder.mimeType || "audio/webm").split(";")[0];
+      const blob = new Blob(audioChunks, { type: cleanType });
+      if (blob.size < 200) {
+        input.placeholder = "Voice record hoyni, 2 sec bole abar try koro";
         return;
       }
-      const blob = new Blob(audioChunks, { type: mimeType || "audio/webm" });
       const reader = new FileReader();
       reader.onloadend = () => {
         pushMessagePayload({ audio: reader.result }, "🎤 Voice note");
@@ -672,15 +674,15 @@ async function toggleVoiceRecord() {
       reader.readAsDataURL(blob);
     };
 
-    mediaRecorder.start(250);
+    mediaRecorder.start();
     btn.classList.add("recording");
-    input.placeholder = "Recording... stop korte abar tap koro";
+    input.placeholder = "Recording... kotha bole abar mic-e tap koro";
   } catch (err) {
     btn.classList.remove("recording");
-    input.placeholder = "Message likho...";
-    openAudioFallback(input);
+    input.placeholder = "Mic Error: " + (err.name || "Blocked");
   }
 }
+
 
 
 
