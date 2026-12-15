@@ -598,30 +598,57 @@ function sendPhotoMessage(e) {
   e.target.value = "";
 }
 
+function openAudioFallback(input) {
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = "audio/*";
+  picker.setAttribute("capture", "microphone");
+  picker.onchange = e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) {
+      input.placeholder = "Message likho...";
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      input.placeholder = "Voice onek boro (4MB limit)";
+      return;
+    }
+    input.placeholder = "Voice send hochhe...";
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      pushMessagePayload({ audio: reader.result }, "🎤 Voice note");
+      input.placeholder = "Message likho...";
+    };
+    reader.readAsDataURL(file);
+  };
+  picker.click();
+}
+
 async function toggleVoiceRecord() {
   const btn = $("micBtn");
   const input = $("msgInput");
 
   if (mediaRecorder && mediaRecorder.state === "recording") {
+    input.placeholder = "Voice send hochhe...";
     mediaRecorder.stop();
     btn.classList.remove("recording");
-    input.placeholder = "Message likho...";
     return;
   }
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    return alert("Ei app-e mic support korche na. Chrome browser-e link open kore try koro.");
+    return openAudioFallback(input);
   }
 
   try {
+    input.placeholder = "Mic chalu hochhe...";
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     audioChunks = [];
 
     let mimeType = "";
     if (typeof MediaRecorder !== "undefined") {
-      if (MediaRecorder.isTypeSupported("audio/webm")) mimeType = "audio/webm";
+      if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) mimeType = "audio/webm;codecs=opus";
+      else if (MediaRecorder.isTypeSupported("audio/webm")) mimeType = "audio/webm";
       else if (MediaRecorder.isTypeSupported("audio/mp4")) mimeType = "audio/mp4";
-      else if (MediaRecorder.isTypeSupported("audio/ogg")) mimeType = "audio/ogg";
     }
 
     mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
@@ -632,24 +659,29 @@ async function toggleVoiceRecord() {
 
     mediaRecorder.onstop = () => {
       stream.getTracks().forEach(t => t.stop());
-      if (audioChunks.length === 0) return;
+      if (audioChunks.length === 0) {
+        input.placeholder = "Message likho...";
+        return;
+      }
       const blob = new Blob(audioChunks, { type: mimeType || "audio/webm" });
       const reader = new FileReader();
       reader.onloadend = () => {
         pushMessagePayload({ audio: reader.result }, "🎤 Voice note");
+        input.placeholder = "Message likho...";
       };
       reader.readAsDataURL(blob);
     };
 
-    mediaRecorder.start();
+    mediaRecorder.start(250);
     btn.classList.add("recording");
-    input.placeholder = "Recording... abar mic-e tap koro";
+    input.placeholder = "Recording... stop korte abar tap koro";
   } catch (err) {
     btn.classList.remove("recording");
     input.placeholder = "Message likho...";
-    alert("Mic permission off ache (" + err.name + "). App Permissions-e giye Microphone Allow koro.");
+    openAudioFallback(input);
   }
 }
+
 
 
 // ==================== 6. MESSAGE ACTIONS (REPLY, REACT, EDIT, STAR, DELETE) ====================
