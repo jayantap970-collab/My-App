@@ -1101,5 +1101,68 @@ if (sendBtnEl) {
     $("msgInput").focus();
   });
 }
+// ==================== AUTO LOGIN FIX ====================
+(function setupAutoLogin() {
+  const KEY = "mc_saved_login";
+
+  function saveLogin(name, id) {
+    const data = JSON.stringify({ name, id });
+    try { localStorage.setItem(KEY, data); } catch (e) {}
+    try {
+      document.cookie = KEY + "=" + encodeURIComponent(data) + "; max-age=31536000; path=/; SameSite=Lax";
+    } catch (e) {}
+  }
+
+  function clearLogin() {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    try {
+      document.cookie = KEY + "=; max-age=0; path=/; SameSite=Lax";
+    } catch (e) {}
+  }
+
+  function getSavedLogin() {
+    try {
+      const ls = localStorage.getItem(KEY);
+      if (ls) return JSON.parse(ls);
+    } catch (e) {}
+    try {
+      const m = document.cookie.match(new RegExp("(?:^|; )" + KEY + "=([^;]*)"));
+      if (m) return JSON.parse(decodeURIComponent(m[1]));
+    } catch (e) {}
+    return null;
+  }
+
+  const auth = document.getElementById("authScreen");
+  if (!auth) return;
+
+  const inputs = auth.querySelectorAll("input");
+  const btn = auth.querySelector("button");
+
+  if (btn && inputs.length >= 2) {
+    btn.addEventListener("click", () => {
+      const name = inputs[0].value.trim();
+      const id = inputs[1].value.trim();
+      if (name && id) saveLogin(name, id);
+    }, true);
+  }
+
+  // Logout korle saved login muche jabe
+  document.addEventListener("click", e => {
+    const el = e.target.closest("button, .menu-item, .setting-item");
+    if (el && /log\s*out/i.test(el.textContent || "")) clearLogin();
+  }, true);
+
+  // App open holei auto-login
+  setTimeout(() => {
+    if (auth.offsetParent === null) return;
+    if (typeof currentUser !== "undefined" && currentUser && currentUser.id) return;
+    const saved = getSavedLogin();
+    if (saved && saved.name && saved.id && btn && inputs.length >= 2) {
+      inputs[0].value = saved.name;
+      inputs[1].value = saved.id;
+      btn.click();
+    }
+  }, 150);
+})();
 
 initApp();
