@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "My-Chat",
+  "short_name": "My-Chat",
+  "description": "Personal real-time chat app",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
