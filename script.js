@@ -1025,4 +1025,15 @@ document.addEventListener("touchmove", e => {
   }
 }, { passive: false });
 
+// Send button-e tap korle keyboard jeno bondho na hoy
+const sendBtnEl = $("sendBtn");
+if (sendBtnEl) {
+  sendBtnEl.removeAttribute("onclick");
+  sendBtnEl.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    sendMessage();
+    $("msgInput").focus();
+  });
+}
+
 initApp();
