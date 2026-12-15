@@ -515,6 +515,80 @@
 
   </div>
 
+<!-- ==================== CUSTOM BOTTOM TOAST (NO BROWSER ALERT) ==================== -->
+<style>
+  #mcToast {
+    position: fixed;
+    left: 50%;
+    bottom: 84px;
+    transform: translateX(-50%) translateY(20px);
+    max-width: 88vw;
+    padding: 11px 18px;
+    border-radius: 16px;
+    background: rgba(24, 24, 38, 0.94);
+    color: #ffffff;
+    border: 1px solid rgba(124, 92, 255, 0.4);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(8px);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.35;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 999999;
+    transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #mcToast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+  #mcToast .mc-toast-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #8b6dff;
+    flex-shrink: 0;
+  }
+</style>
+
+<script>
+  (function () {
+    let toastTimer = null;
+
+    function showAppToast(message) {
+      let toast = document.getElementById("mcToast");
+      if (!toast) {
+        toast = document.createElement("div");
+        toast.id = "mcToast";
+        toast.innerHTML = '<span class="mc-toast-dot"></span><span class="mc-toast-text"></span>';
+        toast.onclick = () => toast.classList.remove("show");
+        document.body.appendChild(toast);
+      }
+
+      toast.querySelector(".mc-toast-text").textContent = String(message || "");
+      toast.classList.remove("show");
+      void toast.offsetWidth;
+      toast.classList.add("show");
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+      }, 2800);
+    }
+
+    window.showAppToast = showAppToast;
+    window.alert = function (msg) {
+      showAppToast(msg);
+    };
+  })();
+</script>
+
+  
   <!-- Firebase Compat SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
