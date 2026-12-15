@@ -889,7 +889,7 @@ function handleMyStatusClick() {
 
 function openAddStatusModal(e) {
   if (e) e.stopPropagation();
-  pendingStatusPhoto = null;
+  pendingStatusPhot= null;
   $("statusPhotoPreview").classList.add("hidden");
   $("newStatusText").value = "";
   setStatusBg("#6366f1");
