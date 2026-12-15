@@ -408,10 +408,21 @@ function handleTyping() {
   typingTimer = setTimeout(() => r.remove(), 1500);
 }
 
+let lastSentText = "";
+let lastSentAt = 0;
+
 function sendMessage() {
   const input = $("msgInput");
   const text = input.value.trim();
   if (!text || !activeRoomId) return;
+
+  const now = Date.now();
+  if (!editTargetKey && text === lastSentText && now - lastSentAt < 1500) {
+    input.value = "";
+    return;
+  }
+
+  input.value = "";
 
   if (editTargetKey) {
     if (isOnline && db) {
@@ -423,15 +434,16 @@ function sendMessage() {
       activeRoomMessages = localMsgs[activeRoomId];
       renderMessages();
     }
-    input.value = "";
     cancelReplyOrEdit();
     return;
   }
 
+  lastSentText = text;
+  lastSentAt = now;
   pushMessagePayload({ text: text }, text);
-  input.value = "";
   cancelReplyOrEdit();
 }
+
 
 function pushMessagePayload(extra, previewText) {
   const time = getTime();
