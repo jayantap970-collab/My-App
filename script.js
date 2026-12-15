@@ -463,7 +463,7 @@ function renderMessages() {
   if (addedNew) {
     box.scrollTop = box.scrollHeight;
   }
-}
+
 
 
 // ==================== 5. SEND TEXT, PHOTO & VOICE ====================
