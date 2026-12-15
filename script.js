@@ -3,12 +3,12 @@
 // =========================================================
 const firebaseConfig = {
   apiKey: "AIzaSyDmD5HstP6JaybLsHG_Shua1w4X47UewYs",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  authDomain: "my-chat-9e35f.firebaseapp.com",
   databaseURL: "https://my-chat-9e35f-default-rtdb.firebaseio.com/",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  projectId: "my-chat-9e35f",
+  storageBucket: "my-chat-9e35f.firebasestorage.app",
+  messagingSenderId: "393785076998",
+  appId: "1:393785076998:web:cbf5d226ec43aeab3ec287"
 };
 
 let db = null;
