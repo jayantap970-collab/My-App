@@ -465,17 +465,6 @@ function renderMessages() {
 }
 
 
-
-  existingMap.forEach((el, k) => {
-    if (!validKeys.has(k)) el.remove();
-  });
-
-  if (addedNew) {
-    box.scrollTop = box.scrollHeight;
-  }
-
-
-
 // ==================== 5. SEND TEXT, PHOTO & VOICE ====================
 function handleTyping() {
   if (!isOnline || !db || !activeRoomId) return;
