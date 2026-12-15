@@ -486,10 +486,9 @@ function handleTyping() {
   typingTimer = setTimeout(() => r.remove(), 1500);
 }
 
+let isSending = false;
 let lastSentText = "";
 let lastSentAt = 0;
-
-let isSending = false;
 
 function sendMessage() {
   if (isSending) return;
@@ -497,9 +496,15 @@ function sendMessage() {
   const text = input.value.trim();
   if (!text || !activeRoomId) return;
 
+  const now = Date.now();
+  if (!editTargetKey && text === lastSentText && now - lastSentAt < 2000) {
+    input.value = "";
+    return;
+  }
+
   isSending = true;
   input.value = "";
-  setTimeout(() => { isSending = false; }, 500);
+  setTimeout(() => { isSending = false; }, 600);
 
   if (editTargetKey) {
     if (isOnline && db) {
@@ -515,6 +520,8 @@ function sendMessage() {
     return;
   }
 
+  lastSentText = text;
+  lastSentAt = now;
   pushMessagePayload({ text: text }, text);
   cancelReplyOrEdit();
 }
