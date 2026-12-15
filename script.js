@@ -355,57 +355,93 @@ function closeChat() {
   $("homeScreen").classList.remove("hidden");
 }
 
+let lastChatSearch = "";
+
+function buildMessageHTML(key, msg, mine) {
+  const isStarred = starredMsgs.some(s => s.key === key && s.roomId === activeRoomId);
+  let bodyHTML = "";
+
+  if (activeChatMeta && activeChatMeta.isGroup && !mine) {
+    bodyHTML += `<div class="sender-tag">${escapeHTML(msg.senderName)}</div>`;
+  }
+  if (msg.replyTo && !msg.deleted) {
+    bodyHTML += `<div class="quoted-box"><strong>${escapeHTML(msg.replyTo.sender)}</strong><div>${escapeHTML(msg.replyTo.text)}</div></div>`;
+  }
+  if (msg.deleted) {
+    bodyHTML += `<div>This message was deleted</div>`;
+  } else {
+    if (msg.image) bodyHTML += `<img class="chat-img" src="${msg.image}" alt="Photo" />`;
+    if (msg.audio) bodyHTML += `<audio class="chat-audio" controls src="${msg.audio}"></audio>`;
+    if (msg.text) bodyHTML += `<div>${escapeHTML(msg.text)}</div>`;
+  }
+
+  bodyHTML += `
+    <div class="msg-meta">
+      ${isStarred ? "<span>★</span>" : ""}
+      ${msg.edited && !msg.deleted ? "<span>edited</span>" : ""}
+      <span>${msg.time || ""}</span>
+      ${mine && !msg.deleted ? `<span class="ticks ${msg.seen ? "seen" : ""}">&#10003;&#10003;</span>` : ""}
+    </div>
+    ${msg.reaction && !msg.deleted ? `<span class="reaction-pill">${msg.reaction}</span>` : ""}
+  `;
+  return bodyHTML;
+}
+
 function renderMessages() {
   const box = $("chatBox");
   const q = ($("chatSearchInput").value || "").toLowerCase();
-  box.innerHTML = "";
+  if (q !== lastChatSearch) {
+    box.innerHTML = "";
+    lastChatSearch = q;
+  }
+
+  const existingMap = new Map();
+  Array.from(box.children).forEach(el => existingMap.set(el.dataset.key, el));
+
+  const validKeys = new Set();
+  let addedNew = false;
 
   Object.entries(activeRoomMessages).forEach(([key, msg]) => {
     if (deletedForMe.includes(activeRoomId + "_" + key)) return;
     if (q && !(msg.text || "").toLowerCase().includes(q)) return;
 
+    validKeys.add(key);
     const mine = msg.senderId === currentUser.id;
+
     if (isOnline && db && !mine && !msg.seen && currentUser.readReceipts !== false) {
       db.ref(`messages/${activeRoomId}/${key}/seen`).set(true);
     }
 
-    const div = document.createElement("div");
-    div.className = `message ${mine ? "sent" : "received"}${msg.deleted ? " deleted" : ""}${msg.reaction ? " has-react" : ""}`;
-    div.onclick = () => openActionSheet(key);
-
+    const cls = `message ${mine ? "sent" : "received"}${msg.deleted ? " deleted" : ""}${msg.reaction ? " has-react" : ""}`;
     const isStarred = starredMsgs.some(s => s.key === key && s.roomId === activeRoomId);
-    let bodyHTML = "";
+    const sig = `${msg.text || ""}|${msg.seen}|${msg.edited}|${msg.deleted}|${msg.reaction || ""}|${isStarred}`;
 
-    if (activeChatMeta && activeChatMeta.isGroup && !mine) {
-      bodyHTML += `<div class="sender-tag">${escapeHTML(msg.senderName)}</div>`;
+    let div = existingMap.get(key);
+    if (!div) {
+      div = document.createElement("div");
+      div.dataset.key = key;
+      div.dataset.sig = sig;
+      div.className = cls;
+      div.onclick = () => openActionSheet(key);
+      div.innerHTML = buildMessageHTML(key, msg, mine);
+      box.appendChild(div);
+      addedNew = true;
+    } else if (div.dataset.sig !== sig) {
+      div.dataset.sig = sig;
+      div.className = cls;
+      div.innerHTML = buildMessageHTML(key, msg, mine);
     }
-    if (msg.replyTo && !msg.deleted) {
-      bodyHTML += `<div class="quoted-box"><strong>${escapeHTML(msg.replyTo.sender)}</strong><div>${escapeHTML(msg.replyTo.text)}</div></div>`;
-    }
-    if (msg.deleted) {
-      bodyHTML += `<div>This message was deleted</div>`;
-    } else {
-      if (msg.image) bodyHTML += `<img class="chat-img" src="${msg.image}" alt="Photo" />`;
-      if (msg.audio) bodyHTML += `<audio class="chat-audio" controls src="${msg.audio}"></audio>`;
-      if (msg.text) bodyHTML += `<div>${escapeHTML(msg.text)}</div>`;
-    }
-
-    bodyHTML += `
-      <div class="msg-meta">
-        ${isStarred ? "<span>★</span>" : ""}
-        ${msg.edited && !msg.deleted ? "<span>edited</span>" : ""}
-        <span>${msg.time || ""}</span>
-        ${mine && !msg.deleted ? `<span class="ticks ${msg.seen ? "seen" : ""}">&#10003;&#10003;</span>` : ""}
-      </div>
-      ${msg.reaction && !msg.deleted ? `<span class="reaction-pill">${msg.reaction}</span>` : ""}
-    `;
-
-    div.innerHTML = bodyHTML;
-    box.appendChild(div);
   });
 
-  box.scrollTop = box.scrollHeight;
+  existingMap.forEach((el, k) => {
+    if (!validKeys.has(k)) el.remove();
+  });
+
+  if (addedNew) {
+    box.scrollTop = box.scrollHeight;
+  }
 }
+
 
 // ==================== 5. SEND TEXT, PHOTO & VOICE ====================
 function handleTyping() {
