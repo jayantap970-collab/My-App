@@ -833,10 +833,81 @@ function deleteCurrentChat() {
 function toggleEmojiBar() { $("emojiBar").classList.toggle("hidden"); }
 function insertEmoji(em) { $("msgInput").value += em; $("msgInput").focus(); }
 
-// ==================== 8. STORIES (24H STATUS) ====================
+  // ==================== 8. WHATSAPP STYLE STORIES / STATUS ====================
 let cachedStatuses = {};
 
+const waColors = ["#6366f1", "#ec4899", "#0ea5e9", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#1e293b"];
+const waFonts = [
+  { family: "system-ui, -apple-system, sans-serif", weight: "700" },
+  { family: "Georgia, serif", weight: "600" },
+  { family: "'Courier New', monospace", weight: "700" },
+  { family: "'Trebuchet MS', sans-serif", weight: "800" },
+  { family: "cursive", weight: "600" }
+];
+
+const waState = {
+  colorIdx: 0,
+  fontIdx: 0,
+  mode: "text",
+  queue: [],
+  userIdx: 0,
+  storyIdx: 0,
+  duration: 5000,
+  remaining: 5000,
+  startedAt: 0,
+  paused: false,
+  holdTimer: null,
+  didHold: false,
+  localSeen: JSON.parse(localStorage.getItem("mc_wa_seen") || "{}")
+};
+
+function saveLocalSeen(id) {
+  waState.localSeen[id] = true;
+  try { localStorage.setItem("mc_wa_seen", JSON.stringify(waState.localSeen)); } catch (e) {}
+}
+
+function normalizeUserStatuses(uid, raw) {
+  if (!raw || typeof raw !== "object") return [];
+  const dayMs = 86400000;
+  const now = Date.now();
+  let items = [];
+
+  if (typeof raw.timestamp === "number") {
+    items.push({ ...raw, id: "legacy_" + uid, uid });
+  } else {
+    Object.entries(raw).forEach(([key, val]) => {
+      if (val && typeof val === "object" && typeof val.timestamp === "number") {
+        items.push({ ...val, id: key, uid });
+      }
+    });
+  }
+
+  return items
+    .filter(s => now - s.timestamp < dayMs)
+    .sort((a, b) => a.timestamp - b.timestamp);
+}
+
+function isStorySeenByMe(st) {
+  if (!currentUser || !currentUser.id) return false;
+  if (waState.localSeen[st.id]) return true;
+  return !!(st.seen && st.seen[currentUser.id]);
+}
+
+function buildStatusRingSVG(count, allSeen) {
+  if (!count) return "";
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  const gap = count > 1 ? 5 : 0;
+  const seg = Math.max(4, (c - gap * count) / count);
+  const dash = count > 1 ? `${seg} ${gap}` : `${c} 0`;
+  const stroke = allSeen ? "#94a3b8" : "#7c5cff";
+  return `<svg class="wa-ring-svg" viewBox="0 0 56 56">
+    <circle cx="28" cy="28" r="${r}" fill="none" stroke="${stroke}" stroke-width="2.8" stroke-dasharray="${dash}" stroke-linecap="round"></circle>
+  </svg>`;
+}
+
 function listenStatuses() {
+  if (!db) return;
   db.ref("statuses").on("value", snap => {
     renderStatuses(snap.val() || {});
   });
@@ -844,114 +915,536 @@ function listenStatuses() {
 
 function renderStatuses(all) {
   cachedStatuses = all || {};
-  const now = Date.now();
-  const dayMs = 86400000;
-  const mySt = cachedStatuses[currentUser.id];
-  const sub = $("myStatusSub");
+  if (!currentUser || !currentUser.id) return;
 
-  if (mySt && now - mySt.timestamp < dayMs) {
-    sub.innerText = "Today, " + mySt.time + " (Tap to view)";
+  // 1. My Status Card
+  const myItems = normalizeUserStatuses(currentUser.id, cachedStatuses[currentUser.id]);
+  const sub = $("myStatusSub");
+  const ringWrap = $("myStatusRingWrap");
+  const addBadge = $("myStatusAddBadge");
+  const moreBtn = $("myStatusMoreBtn");
+  const myAv = $("myStatusAvatar");
+
+  const oldSvg = ringWrap.querySelector("svg");
+  if (oldSvg) oldSvg.remove();
+
+  if (myItems.length > 0) {
+    const latest = myItems[myItems.length - 1];
+    sub.innerText = `${myItems.length} update${myItems.length > 1 ? "s" : ""} • Today, ${latest.time}`;
+    ringWrap.insertAdjacentHTML("afterbegin", buildStatusRingSVG(myItems.length, false));
+    addBadge.classList.add("hidden");
+    moreBtn.classList.remove("hidden");
+    if (latest.image) {
+      myAv.innerHTML = `<img src="${latest.image}" alt="My" />`;
+    } else {
+      myAv.textContent = (currentUser.name || "U")[0].toUpperCase();
+    }
   } else {
-    sub.innerText = "Tap kore notun status dao";
+    sub.innerText = "Tap to add status update";
+    addBadge.classList.remove("hidden");
+    moreBtn.classList.add("hidden");
+    myAv.textContent = (currentUser.name || "U")[0].toUpperCase();
   }
 
-  const list = $("statusList");
-  list.innerHTML = "";
-  let count = 0;
+  // 2. Friends' Statuses (Recent vs Viewed)
+  const recentList = $("statusList");
+  const viewedList = $("viewedStatusList");
+  const viewedLabel = $("viewedStatusLabel");
+  recentList.innerHTML = "";
+  viewedList.innerHTML = "";
 
-  Object.entries(cachedStatuses).forEach(([uid, st]) => {
-    if (uid !== currentUser.id && now - st.timestamp < dayMs) {
-      count++;
-      const div = document.createElement("div");
-      div.className = "status-card";
-      div.onclick = () => viewStory(st);
-      div.innerHTML = `
-        <div class="avatar story-ring">${escapeHTML((st.name || "?")[0].toUpperCase())}</div>
-        <div class="item-info">
-          <h4>${escapeHTML(st.name)}</h4>
-          <p>${st.time}</p>
-        </div>
-      `;
-      list.appendChild(div);
-    }
+  const recentUsers = [];
+  const viewedUsers = [];
+
+  Object.entries(cachedStatuses).forEach(([uid, raw]) => {
+    if (uid === currentUser.id) return;
+    const items = normalizeUserStatuses(uid, raw);
+    if (!items.length) return;
+    const allSeen = items.every(isStorySeenByMe);
+    const group = { uid, name: items[items.length - 1].name || "User", items, allSeen };
+    if (allSeen) viewedUsers.push(group);
+    else recentUsers.push(group);
   });
 
-  if (count === 0) {
-    list.innerHTML = `<div class="empty-state"><span>Kono recent story nei</span></div>`;
+  recentUsers.sort((a, b) => b.items[b.items.length - 1].timestamp - a.items[a.items.length - 1].timestamp);
+  viewedUsers.sort((a, b) => b.items[b.items.length - 1].timestamp - a.items[a.items.length - 1].timestamp);
+
+  const renderGroupRow = (group, container, queueList, idx) => {
+    const latest = group.items[group.items.length - 1];
+    const thumb = latest.image
+      ? `<img src="${latest.image}" alt="" />`
+      : escapeHTML(group.name[0].toUpperCase());
+
+    const div = document.createElement("div");
+    div.className = "status-card";
+    div.onclick = () => openWaStatusQueue(queueList, idx, 0);
+    div.innerHTML = `
+      <div class="wa-ring-wrap">
+        ${buildStatusRingSVG(group.items.length, group.allSeen)}
+        <div class="avatar" style="background:${latest.bg || "#6366f1"};color:#fff;">${thumb}</div>
+      </div>
+      <div class="item-info">
+        <h4>${escapeHTML(group.name)}</h4>
+        <p>Today, ${latest.time}</p>
+      </div>
+    `;
+    container.appendChild(div);
+  };
+
+  if (recentUsers.length === 0) {
+    recentList.innerHTML = `<div class="empty-state">No recent status updates</div>`;
+  } else {
+    recentUsers.forEach((g, i) => renderGroupRow(g, recentList, recentUsers, i));
+  }
+
+  if (viewedUsers.length > 0) {
+    viewedLabel.classList.remove("hidden");
+    viewedUsers.forEach((g, i) => renderGroupRow(g, viewedList, viewedUsers, i));
+  } else {
+    viewedLabel.classList.add("hidden");
   }
 }
 
 function handleMyStatusClick() {
-  const mySt = cachedStatuses[currentUser.id];
-  if (mySt && Date.now() - mySt.timestamp < 86400000) viewStory(mySt);
-  else openAddStatusModal();
+  const myItems = normalizeUserStatuses(currentUser.id, cachedStatuses[currentUser.id]);
+  if (myItems.length > 0) {
+    openWaStatusQueue([{ uid: currentUser.id, name: "My status", items: myItems }], 0, 0);
+  } else {
+    openTextStatusModal();
+  }
 }
 
-function openAddStatusModal(e) {
+// ==================== COMPOSER (TEXT & PHOTO) ====================
+function openAddStatusModal(e) { openTextStatusModal(e); }
+
+function openTextStatusModal(e) {
   if (e) e.stopPropagation();
-  pendingStatusPhot= null;
-  $("statusPhotoPreview").classList.add("hidden");
+  waState.mode = "text";
+  pendingStatusPhoto = null;
+  waState.colorIdx = Math.floor(Math.random() * waColors.length);
+  waState.fontIdx = 0;
+
   $("newStatusText").value = "";
-  setStatusBg("#6366f1");
+  $("waPhotoCaption").value = "";
+  $("waTextMode").classList.remove("hidden");
+  $("waTextTools").classList.remove("hidden");
+  $("waComposerHint").classList.remove("hidden");
+  $("waPhotoMode").classList.add("hidden");
+  $("waPhotoCaption").classList.add("hidden");
+
+  applyComposerStyle();
   $("addStatusModal").classList.remove("hidden");
+  setTimeout(() => $("newStatusText").focus(), 120);
 }
 
-function closeAddStatusModal() { $("addStatusModal").classList.add("hidden"); }
-function setStatusBg(color) { statusBgColor = color; $("addStatusModal").style.background = color; }
+function triggerPhotoStatusPicker(e) {
+  if (e) e.stopPropagation();
+  $("statusPhotoInput").click();
+}
 
 function previewStatusPhoto(e) {
   const file = e.target.files[0];
   if (!file) return;
-  compressImage(file, 520, url => {
+  const showPreview = url => {
+    waState.mode = "photo";
     pendingStatusPhoto = url;
     $("statusPhotoPreview").src = url;
-    $("statusPhotoPreview").classList.remove("hidden");
-  });
+    $("waPhotoCaption").value = "";
+    $("addStatusModal").style.background = "#000";
+    $("waTextMode").classList.add("hidden");
+    $("waTextTools").classList.add("hidden");
+    $("waComposerHint").classList.add("hidden");
+    $("waPhotoMode").classList.remove("hidden");
+    $("waPhotoCaption").classList.remove("hidden");
+    $("addStatusModal").classList.remove("hidden");
+  };
+
+  if (typeof compressImage === "function") {
+    compressImage(file, 720, showPreview);
+  } else {
+    const reader = new FileReader();
+    reader.onload = ev => showPreview(ev.target.result);
+    reader.readAsDataURL(file);
+  }
   e.target.value = "";
 }
 
+function applyComposerStyle() {
+  statusBgColor = waColors[waState.colorIdx];
+  const f = waFonts[waState.fontIdx];
+  $("addStatusModal").style.background = statusBgColor;
+  const ta = $("newStatusText");
+  ta.style.fontFamily = f.family;
+  ta.style.fontWeight = f.weight;
+}
+
+function setStatusBg(color) {
+  statusBgColor = color;
+  $("addStatusModal").style.background = color;
+}
+
+function cycleStatusColor() {
+  waState.colorIdx = (waState.colorIdx + 1) % waColors.length;
+  applyComposerStyle();
+}
+
+function cycleStatusFont() {
+  waState.fontIdx = (waState.fontIdx + 1) % waFonts.length;
+  applyComposerStyle();
+}
+
+function closeAddStatusModal() {
+  $("addStatusModal").classList.add("hidden");
+  pendingStatusPhoto = null;
+}
+
 function postNewStatus() {
-  const text = $("newStatusText").value.trim();
-  if (!text && !pendingStatusPhoto) return alert("Kichu likho ba photo select koro!");
+  const isPhoto = waState.mode === "photo";
+  const text = isPhoto ? $("waPhotoCaption").value.trim() : $("newStatusText").value.trim();
+  if (!isPhoto && !text) {
+    alert("Kichu likho status dewar jonno!");
+    return;
+  }
+  if (isPhoto && !pendingStatusPhoto) {
+    alert("Photo select koro!");
+    return;
+  }
+
+  const storyId = "st_" + Date.now();
   const story = {
     name: currentUser.name,
     text: text,
-    image: pendingStatusPhoto || "",
-    bg: statusBgColor,
+    image: isPhoto ? pendingStatusPhoto : "",
+    bg: isPhoto ? "#000000" : statusBgColor,
+    fontIdx: waState.fontIdx,
     time: getTime(),
     timestamp: Date.now()
   };
 
   if (isOnline && db) {
-    db.ref("statuses/" + currentUser.id).set(story);
+    const existing = cachedStatuses[currentUser.id];
+    if (existing && typeof existing.timestamp === "number") {
+      // Convert legacy single status to multi-status safely
+      db.ref("statuses/" + currentUser.id).set({
+        ["st_" + existing.timestamp]: existing,
+        [storyId]: story
+      });
+    } else {
+      db.ref("statuses/" + currentUser.id + "/" + storyId).set(story);
+    }
   } else {
-    localStatuses[currentUser.id] = story;
+    if (!localStatuses[currentUser.id] || typeof localStatuses[currentUser.id].timestamp === "number") {
+      localStatuses[currentUser.id] = {};
+    }
+    localStatuses[currentUser.id][storyId] = story;
     localStorage.setItem("mc_local_statuses", JSON.stringify(localStatuses));
     renderStatuses(localStatuses);
   }
+
   closeAddStatusModal();
+  alert("Status updated!");
 }
 
-function viewStory(st) {
-  const modal = $("statusViewer");
-  modal.style.background = st.bg || "#6366f1";
-  $("viewerName").innerText = st.name;
-  $("viewerTime").innerText = st.time;
-  $("viewerContent").innerHTML = `${st.image ? `<img src="${st.image}" alt="Story" />` : ""}${st.text ? `<p>${escapeHTML(st.text)}</p>` : ""}`;
-  modal.classList.remove("hidden");
+// ==================== MY STATUS MANAGER ====================
+function openMyStatusList(e) {
+  if (e) e.stopPropagation();
+  const myItems = normalizeUserStatuses(currentUser.id, cachedStatuses[currentUser.id]);
+  const list = $("waMyStatusItems");
+  list.innerHTML = "";
 
-  const bar = $("statusProgress");
-  bar.style.transition = "none";
-  bar.style.width = "0%";
-  setTimeout(() => { bar.style.transition = "width 4s linear"; bar.style.width = "100%"; }, 40);
+  if (!myItems.length) {
+    list.innerHTML = `<div style="opacity:0.7;text-align:center;padding:18px;">Kono active status nei</div>`;
+  } else {
+    myItems.forEach((st, idx) => {
+      const views = st.seen ? Object.keys(st.seen).length : 0;
+      const thumb = st.image
+        ? `<img src="${st.image}" alt="" />`
+        : escapeHTML((st.text || "T").slice(0, 8));
+      const row = document.createElement("div");
+      row.className = "wa-sheet-row";
+      row.innerHTML = `
+        <div class="wa-sheet-left" onclick="closeMyStatusList(); openWaStatusQueue([{uid:'${currentUser.id}', name:'My status', items: normalizeUserStatuses('${currentUser.id}', cachedStatuses['${currentUser.id}'])}], 0, ${idx})">
+          <div class="wa-mini-thumb" style="background:${st.bg || "#6366f1"}">${thumb}</div>
+          <div>
+            <div style="font-weight:600;font-size:14px;">${views} view${views === 1 ? "" : "s"}</div>
+            <div style="font-size:12px;opacity:0.7;">Today, ${st.time}</div>
+          </div>
+        </div>
+        <button class="icon-btn white" onclick="deleteStatusById('${st.id}')">&#128465;</button>
+      `;
+      list.appendChild(row);
+    });
+  }
+  $("waMyListSheet").classList.remove("hidden");
+}
+
+function closeMyStatusList() {
+  $("waMyListSheet").classList.add("hidden");
+}
+
+function deleteStatusById(storyId) {
+  if (isOnline && db) {
+    if (storyId.startsWith("legacy_")) {
+      db.ref("statuses/" + currentUser.id).remove();
+    } else {
+      db.ref("statuses/" + currentUser.id + "/" + storyId).remove();
+    }
+  }
+  closeMyStatusList();
+  alert("Status deleted");
+}
+
+// ==================== FULL-SCREEN VIEWER ====================
+function viewStory(st) {
+  openWaStatusQueue([{ uid: st.uid || "user", name: st.name || "User", items: [st] }], 0, 0);
+}
+
+function openWaStatusQueue(queue, userIdx, storyIdx) {
+  waState.queue = queue;
+  waState.userIdx = userIdx;
+  waState.storyIdx = storyIdx;
+  $("statusViewer").classList.remove("hidden");
+  showCurrentWaStatus();
+}
+
+function showCurrentWaStatus() {
+  const group = waState.queue[waState.userIdx];
+  if (!group || !group.items[waState.storyIdx]) {
+    closeStatusViewer();
+    return;
+  }
+
+  const st = group.items[waState.storyIdx];
+  const isMine = group.uid === currentUser.id;
+  const modal = $("statusViewer");
+
+  modal.style.background = st.image ? "#0b0b12" : (st.bg || "#6366f1");
+  $("viewerName").innerText = isMine ? "My status" : group.name;
+  $("viewerTime").innerText = "Today, " + (st.time || "");
+  $("viewerAvatar").innerText = (group.name || "U")[0].toUpperCase();
+
+  // Build progress segments
+  const barsWrap = $("waProgressBars");
+  barsWrap.innerHTML = group.items.map((_, i) => `
+    <div class="wa-pbar-bg">
+      <div class="wa-pbar-fill" id="waBar_${i}" style="width:${i < waState.storyIdx ? "100%" : "0%"}"></div>
+    </div>
+  `).join("");
+
+  // Render content
+  const font = waFonts[st.fontIdx || 0] || waFonts[0];
+  let html = "";
+  if (st.image) {
+    html += `<img src="${st.image}" class="wa-viewer-img" alt="Status" />`;
+    if (st.text) html += `<div class="wa-viewer-caption">${escapeHTML(st.text)}</div>`;
+  } else {
+    html += `<div class="wa-viewer-text" style="font-family:${font.family};font-weight:${font.weight};">${escapeHTML(st.text || "")}</div>`;
+  }
+  $("viewerContent").innerHTML = html;
+
+  // Footer & Delete controls
+  $("waSeenSheet").classList.add("hidden");
+  if (isMine) {
+    $("waDeleteBtn").classList.remove("hidden");
+    $("waOwnFooter").classList.remove("hidden");
+    $("waReplyFooter").classList.add("hidden");
+    const views = st.seen ? Object.keys(st.seen).length : 0;
+    $("waSeenCount").innerText = views;
+  } else {
+    $("waDeleteBtn").classList.add("hidden");
+    $("waOwnFooter").classList.add("hidden");
+    $("waReplyFooter").classList.remove("hidden");
+    $("waReplyInput").value = "";
+
+    // Mark seen in Firebase + local
+    saveLocalSeen(st.id);
+    if (isOnline && db && !st.id.startsWith("legacy_")) {
+      db.ref(`statuses/${group.uid}/${st.id}/seen/${currentUser.id}`).set({
+        name: currentUser.name,
+        time: getTime(),
+        timestamp: Date.now()
+      });
+    }
+  }
+
+  // Start timer
+  waState.remaining = waState.duration;
+  waState.paused = false;
+  startWaProgressBar();
+}
+
+function startWaProgressBar() {
   clearTimeout(statusTimer);
-  statusTimer = setTimeout(closeStatusViewer, 4100);
+  const bar = $("waBar_" + waState.storyIdx);
+  if (!bar) return;
+  waState.startedAt = Date.now();
+  const pct = ((waState.duration - waState.remaining) / waState.duration) * 100;
+  bar.style.transition = "none";
+  bar.style.width = pct + "%";
+  void bar.offsetWidth;
+  bar.style.transition = `width ${waState.remaining}ms linear`;
+  bar.style.width = "100%";
+  statusTimer = setTimeout(nextWaStatus, waState.remaining);
+}
+
+function pauseWaStatus() {
+  if (waState.paused) return;
+  waState.paused = true;
+  clearTimeout(statusTimer);
+  const elapsed = Date.now() - waState.startedAt;
+  waState.remaining = Math.max(150, waState.remaining - elapsed);
+  const bar = $("waBar_" + waState.storyIdx);
+  if (bar) {
+    const pct = ((waState.duration - waState.remaining) / waState.duration) * 100;
+    bar.style.transition = "none";
+    bar.style.width = pct + "%";
+  }
+}
+
+function resumeWaStatus() {
+  if (!waState.paused) return;
+  if (!$("waSeenSheet").classList.contains("hidden")) return;
+  waState.paused = false;
+  startWaProgressBar();
+}
+
+function nextWaStatus() {
+  const group = waState.queue[waState.userIdx];
+  if (!group) return closeStatusViewer();
+  if (waState.storyIdx + 1 < group.items.length) {
+    waState.storyIdx++;
+    showCurrentWaStatus();
+  } else if (waState.userIdx + 1 < waState.queue.length) {
+    waState.userIdx++;
+    waState.storyIdx = 0;
+    showCurrentWaStatus();
+  } else {
+    closeStatusViewer();
+  }
+}
+
+function prevWaStatus() {
+  if (waState.storyIdx > 0) {
+    waState.storyIdx--;
+    showCurrentWaStatus();
+  } else if (waState.userIdx > 0) {
+    waState.userIdx--;
+    waState.storyIdx = waState.queue[waState.userIdx].items.length - 1;
+    showCurrentWaStatus();
+  } else {
+    waState.remaining = waState.duration;
+    startWaProgressBar();
+  }
 }
 
 function closeStatusViewer() {
   clearTimeout(statusTimer);
   $("statusViewer").classList.add("hidden");
+  $("waSeenSheet").classList.add("hidden");
+  renderStatuses(cachedStatuses);
 }
+
+function deleteCurrentStatus(e) {
+  if (e) e.stopPropagation();
+  const group = waState.queue[waState.userIdx];
+  const st = group && group.items[waState.storyIdx];
+  if (!st) return;
+  closeStatusViewer();
+  deleteStatusById(st.id);
+}
+
+function openSeenSheet(e) {
+  if (e) e.stopPropagation();
+  pauseWaStatus();
+  const group = waState.queue[waState.userIdx];
+  const st = group && group.items[waState.storyIdx];
+  const seenObj = (st && st.seen) ? st.seen : {};
+  const viewers = Object.values(seenObj).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+  $("waSeenSheetTitle").innerText = `Viewed by ${viewers.length}`;
+  const list = $("waSeenList");
+  list.innerHTML = viewers.length
+    ? viewers.map(v => `
+        <div class="wa-sheet-row">
+          <div class="wa-sheet-left">
+            <div class="wa-mini-thumb" style="background:#7c5cff">${escapeHTML((v.name || "U")[0].toUpperCase())}</div>
+            <div>
+              <div style="font-weight:600;font-size:14px;">${escapeHTML(v.name || "User")}</div>
+              <div style="font-size:12px;opacity:0.7;">Today, ${v.time || ""}</div>
+            </div>
+          </div>
+        </div>
+      `).join("")
+    : `<div style="opacity:0.7;text-align:center;padding:18px;">Ekhono keu dekheni</div>`;
+
+  $("waSeenSheet").classList.remove("hidden");
+}
+
+function closeSeenSheet() {
+  $("waSeenSheet").classList.add("hidden");
+  resumeWaStatus();
+}
+
+function sendStatusReply(quickText) {
+  const group = waState.queue[waState.userIdx];
+  const st = group && group.items[waState.storyIdx];
+  if (!group || !st) return;
+
+  const input = $("waReplyInput");
+  const replyText = (quickText || input.value).trim();
+  if (!replyText) return;
+
+  const roomId = [currentUser.id, group.uid].sort().join("_");
+  const statusSnippet = st.text ? st.text.slice(0, 35) : "📷 Photo status";
+  const payload = {
+    senderId: currentUser.id,
+    senderName: currentUser.name,
+    text: `↩️ Replied to status ("${statusSnippet}"):\n${replyText}`,
+    time: getTime(),
+    timestamp: Date.now()
+  };
+
+  if (isOnline && db) {
+    db.ref("messages/" + roomId).push(payload);
+  }
+
+  input.value = "";
+  input.blur();
+  alert("Reply sent to " + group.name);
+}
+
+// Tap Left/Right & Hold-to-Pause inside Status Viewer
+(function bindWaViewerGestures() {
+  const body = $("viewerContent");
+  if (!body) return;
+
+  const onDown = () => {
+    waState.didHold = false;
+    clearTimeout(waState.holdTimer);
+    waState.holdTimer = setTimeout(() => {
+      waState.didHold = true;
+      pauseWaStatus();
+    }, 180);
+  };
+
+  const onUp = ev => {
+    clearTimeout(waState.holdTimer);
+    if (waState.didHold) {
+      waState.didHold = false;
+      resumeWaStatus();
+      return;
+    }
+    const clientX = ev.changedTouches ? ev.changedTouches[0].clientX : ev.clientX;
+    if (clientX < window.innerWidth * 0.32) prevWaStatus();
+    else nextWaStatus();
+  };
+
+  body.addEventListener("touchstart", onDown, { passive: true });
+  body.addEventListener("touchend", onUp);
+  body.addEventListener("mousedown", onDown);
+  body.addEventListener("mouseup", onUp);
+})();
+
 
 // ==================== 9. PROFILE, PRIVACY, STARRED & THEME ====================
 function updateProfileUI() {
