@@ -126,7 +126,7 @@
   })();
 </script>
 
-  <div class="app-container">
+  < class="app-container">
 
     <!-- ==================== 1. FIRST-TIME LOGIN SCREEN ==================== -->
     <div id="authScreen" class="screen auth-screen hidden">
@@ -489,44 +489,165 @@
       </div>
     </div>
 
-    <!-- ==================== 7. STORY VIEWER MODAL ==================== -->
-    <div id="statusViewer" class="story-modal hidden">
-      <div class="progress-bg"><div id="statusProgress" class="progress-fill"></div></div>
-      <div class="story-header">
-        <div>
-          <strong id="viewerName">User</strong>
-          <small id="viewerTime">Just now</small>
-        </div>
-        <button class="icon-btn white" onclick="closeStatusViewer()">&#10005;</button>
-      </div>
-      <div class="story-body" id="viewerContent"></div>
-    </div>
+    <!-- ==================== 7. WHATSAPP STATUS VIEWER ==================== -->
+<div id="statusViewer" class="story-modal hidden wa-viewer">
+  <div id="waProgressBars" class="wa-progress-bars"></div>
 
-    <!-- ==================== 8. ADD STORY MODAL ==================== -->
-    <div id="addStatusModal" class="story-modal hidden">
-      <div class="story-header">
-        <strong>New Story (24h)</strong>
-        <button class="icon-btn white" onclick="closeAddStatusModal()">&#10005;</button>
-      </div>
-      <div class="add-story-body">
-        <div class="color-dots">
-          <button style="background:#6366f1" onclick="setStatusBg('#6366f1')"></button>
-          <button style="background:#ec4899" onclick="setStatusBg('#ec4899')"></button>
-          <button style="background:#0ea5e9" onclick="setStatusBg('#0ea5e9')"></button>
-          <button style="background:#f59e0b" onclick="setStatusBg('#f59e0b')"></button>
-          <button style="background:#1e293b" onclick="setStatusBg('#1e293b')"></button>
-        </div>
-        <img id="statusPhotoPreview" class="story-preview-img hidden" alt="Preview" />
-        <textarea id="newStatusText" placeholder="Ki bhabcho likho..."></textarea>
-        <div class="story-footer-btns">
-          <label class="mini-pill-btn light" for="statusPhotoInput">Add Photo</label>
-          <input type="file" id="statusPhotoInput" accept="image/*" class="hidden" onchange="previewStatusPhoto(event)" />
-          <button class="btn-primary small" onclick="postNewStatus()">Post Story</button>
-        </div>
+  <div class="story-header wa-viewer-header">
+    <div class="wa-viewer-user">
+      <button class="icon-btn white" onclick="closeStatusViewer()">&#8592;</button>
+      <div class="wa-viewer-avatar" id="viewerAvatar">U</div>
+      <div>
+        <strong id="viewerName">User</strong>
+        <small id="viewerTime">Just now</small>
       </div>
     </div>
-
+    <div class="wa-viewer-actions">
+      <button id="waDeleteBtn" class="icon-btn white hidden" onclick="deleteCurrentStatus(event)" title="Delete">&#128465;</button>
+      <button class="icon-btn white" onclick="closeStatusViewer()">&#10005;</button>
+    </div>
   </div>
+
+  <div class="story-body wa-viewer-body" id="viewerContent"></div>
+
+  <!-- Own Status Footer (Views Count) -->
+  <div id="waOwnFooter" class="wa-own-footer hidden" onclick="openSeenSheet(event)">
+    <span>&#128065;</span>
+    <span id="waSeenCount">0</span>
+  </div>
+
+  <!-- Friend Status Footer (Quick Emojis + Reply) -->
+  <div id="waReplyFooter" class="wa-reply-footer hidden">
+    <div class="wa-quick-emojis">
+      <button onclick="sendStatusReply('😂')">😂</button>
+      <button onclick="sendStatusReply('😮')">😮</button>
+      <button onclick="sendStatusReply('😍')">😍</button>
+      <button onclick="sendStatusReply('😢')">😢</button>
+      <button onclick="sendStatusReply('🔥')">🔥</button>
+      <button onclick="sendStatusReply('👏')">👏</button>
+      <button onclick="sendStatusReply('❤️')">❤️</button>
+    </div>
+    <div class="wa-reply-row">
+      <input type="text" id="waReplyInput" placeholder="Reply..." onfocus="pauseWaStatus()" onblur="resumeWaStatus()" />
+      <button class="wa-send-circle" onclick="sendStatusReply()">&#10148;</button>
+    </div>
+  </div>
+
+  <!-- Viewed By Bottom Sheet -->
+  <div id="waSeenSheet" class="wa-sheet hidden" onclick="closeSeenSheet()">
+    <div class="wa-sheet-card" onclick="event.stopPropagation()">
+      <div class="wa-sheet-head">
+        <strong id="waSeenSheetTitle">Viewed by 0</strong>
+        <button class="icon-btn white" onclick="deleteCurrentStatus(event)">&#128465;</button>
+      </div>
+      <div id="waSeenList" class="wa-sheet-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 8. WHATSAPP ADD STATUS COMPOSER ==================== -->
+<div id="addStatusModal" class="story-modal hidden wa-composer">
+  <div class="story-header wa-composer-header">
+    <button class="icon-btn white" onclick="closeAddStatusModal()">&#10005;</button>
+    <div class="wa-composer-tools" id="waTextTools">
+      <button class="wa-tool-btn" onclick="cycleStatusFont()" title="Font">T</button>
+      <button class="wa-tool-btn" onclick="cycleStatusColor()" title="Color">&#127912;</button>
+    </div>
+  </div>
+
+  <!-- Text Status Canvas -->
+  <div id="waTextMode" class="wa-text-canvas">
+    <textarea id="newStatusText" placeholder="Type a status..." maxlength="500"></textarea>
+  </div>
+
+  <!-- Photo Status Canvas -->
+  <div id="waPhotoMode" class="wa-photo-canvas hidden">
+    <img id="statusPhotoPreview" class="wa-photo-preview" alt="Preview" />
+  </div>
+
+  <!-- Bottom Bar -->
+  <div class="wa-composer-footer">
+    <input type="text" id="waPhotoCaption" class="wa-caption-input hidden" placeholder="Add a caption..." maxlength="200" />
+    <span id="waComposerHint" class="wa-composer-hint">Status (24h)</span>
+    <button class="wa-send-fab" onclick="postNewStatus()" title="Post Status">&#10148;</button>
+  </div>
+</div>
+
+<!-- ==================== MY STATUS MANAGER SHEET ==================== -->
+<div id="waMyListSheet" class="wa-sheet hidden" onclick="closeMyStatusList()">
+  <div class="wa-sheet-card" onclick="event.stopPropagation()">
+    <div class="wa-sheet-head">
+      <strong>My status updates</strong>
+      <button class="icon-btn white" onclick="closeMyStatusList()">&#10005;</button>
+    </div>
+    <div id="waMyStatusItems" class="wa-sheet-list"></div>
+  </div>
+</div>
+
+<style>
+  .wa-status-tab { padding-bottom: 140px; }
+  .wa-ring-wrap { position: relative; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .wa-ring-svg { position: absolute; inset: 0; width: 56px; height: 56px; transform: rotate(-90deg); pointer-events: none; }
+  .wa-ring-wrap .avatar { width: 46px; height: 46px; margin: 0; font-size: 17px; overflow: hidden; }
+  .wa-ring-wrap .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  .wa-more-btn { background: transparent; border: none; color: inherit; font-size: 22px; padding: 6px 10px; opacity: 0.7; cursor: pointer; }
+
+  .wa-status-fabs { position: fixed; right: 18px; bottom: 84px; display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 60; }
+  .wa-fab-mini { width: 44px; height: 44px; border-radius: 14px; border: none; background: #ede9fe; color: #5b3df5; font-size: 19px; box-shadow: 0 4px 14px rgba(0,0,0,0.16); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .wa-fab-main { width: 56px; height: 56px; border-radius: 18px; border: none; background: linear-gradient(135deg, #7c5cff, #5b3df5); color: #fff; font-size: 23px; box-shadow: 0 8px 22px rgba(108,76,245,0.38); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  .wa-viewer { display: flex; flex-direction: column; background: #0b0b12; padding: 0 !important; user-select: none; -webkit-user-select: none; }
+  .wa-progress-bars { display: flex; gap: 4px; padding: 10px 10px 4px; width: 100%; box-sizing: border-box; z-index: 5; }
+  .wa-pbar-bg { flex: 1; height: 3px; border-radius: 99px; background: rgba(255,255,255,0.28); overflow: hidden; }
+  .wa-pbar-fill { height: 100%; width: 0%; background: #ffffff; border-radius: 99px; }
+
+  .wa-viewer-header { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 10px; background: linear-gradient(180deg, rgba(0,0,0,0.55), transparent); z-index: 5; }
+  .wa-viewer-user { display: flex; align-items: center; gap: 10px; color: #fff; }
+  .wa-viewer-user strong { display: block; font-size: 15px; line-height: 1.2; }
+  .wa-viewer-user small { font-size: 12px; opacity: 0.8; }
+  .wa-viewer-avatar { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; }
+  .wa-viewer-actions { display: flex; align-items: center; gap: 4px; }
+
+  .wa-viewer-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; padding: 16px; overflow: hidden; text-align: center; }
+  .wa-viewer-text { color: #fff; font-size: 28px; line-height: 1.35; max-width: 90%; word-break: break-word; text-shadow: 0 2px 10px rgba(0,0,0,0.22); }
+  .wa-viewer-img { max-width: 100%; max-height: 75vh; border-radius: 12px; object-fit: contain; }
+  .wa-viewer-caption { position: absolute; bottom: 14px; left: 16px; right: 16px; background: rgba(0,0,0,0.58); color: #fff; padding: 9px 14px; border-radius: 14px; font-size: 14.5px; line-height: 1.35; backdrop-filter: blur(4px); }
+
+  .wa-own-footer { padding: 12px 16px 22px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #fff; font-size: 15px; font-weight: 600; background: linear-gradient(0deg, rgba(0,0,0,0.65), transparent); cursor: pointer; z-index: 6; }
+  .wa-reply-footer { padding: 8px 12px 18px; background: linear-gradient(0deg, rgba(0,0,0,0.78), transparent); z-index: 6; }
+  .wa-quick-emojis { display: flex; justify-content: space-around; margin-bottom: 10px; }
+  .wa-quick-emojis button { background: none; border: none; font-size: 24px; cursor: pointer; transition: transform 0.15s; }
+  .wa-quick-emojis button:active { transform: scale(1.3); }
+  .wa-reply-row { display: flex; align-items: center; gap: 8px; }
+  .wa-reply-row input { flex: 1; height: 42px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.14); color: #fff; padding: 0 16px; font-size: 14.5px; outline: none; }
+  .wa-reply-row input::placeholder { color: rgba(255,255,255,0.75); }
+  .wa-send-circle { width: 42px; height: 42px; border-radius: 50%; border: none; background: #7c5cff; color: #fff; font-size: 17px; cursor: pointer; flex-shrink: 0; }
+
+  .wa-composer { display: flex; flex-direction: column; padding: 0 !important; }
+  .wa-composer-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; z-index: 5; }
+  .wa-composer-tools { display: flex; gap: 10px; }
+  .wa-tool-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(0,0,0,0.25); color: #fff; font-size: 18px; font-weight: 700; cursor: pointer; }
+  .wa-text-canvas { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .wa-text-canvas textarea { width: 100%; height: 60%; background: transparent; border: none; outline: none; color: #fff; font-size: 30px; text-align: center; resize: none; line-height: 1.35; }
+  .wa-text-canvas textarea::placeholder { color: rgba(255,255,255,0.55); }
+  .wa-photo-canvas { flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px; background: #000; overflow: hidden; }
+  .wa-photo-preview { max-width: 100%; max-height: 72vh; object-fit: contain; border-radius: 10px; }
+  .wa-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px 22px; background: rgba(0,0,0,0.22); }
+  .wa-composer-hint { color: rgba(255,255,255,0.85); font-size: 13px; background: rgba(0,0,0,0.25); padding: 6px 12px; border-radius: 99px; }
+  .wa-caption-input { flex: 1; height: 44px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.14); color: #fff; padding: 0 16px; font-size: 14.5px; outline: none; }
+  .wa-caption-input::placeholder { color: rgba(255,255,255,0.7); }
+  .wa-send-fab { width: 50px; height: 50px; border-radius: 50%; border: none; background: #25d366; color: #fff; font-size: 20px; cursor: pointer; flex-shrink: 0; box-shadow: 0 6px 18px rgba(0,0,0,0.3); }
+
+  .wa-sheet { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 99999; display: flex; align-items: flex-end; justify-content: center; }
+  .wa-sheet-card { width: 100%; max-width: 520px; max-height: 62vh; background: #181826; color: #fff; border-radius: 22px 22px 0 0; padding: 16px; display: flex; flex-direction: column; }
+  .wa-sheet-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .wa-sheet-list { overflow-y: auto; padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .wa-sheet-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 6px; border-radius: 12px; background: rgba(255,255,255,0.05); }
+  .wa-sheet-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+  .wa-mini-thumb { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; overflow: hidden; flex-shrink: 0; color: #fff; }
+  .wa-mini-thumb img { width: 100%; height: 100%; object-fit: cover; }
+</style>
+
 
 <!-- ==================== CUSTOM BOTTOM TOAST (NO BROWSER ALERT) ==================== -->
 <style>
