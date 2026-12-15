@@ -456,18 +456,17 @@ function handleTyping() {
 let lastSentText = "";
 let lastSentAt = 0;
 
+let isSending = false;
+
 function sendMessage() {
+  if (isSending) return;
   const input = $("msgInput");
   const text = input.value.trim();
   if (!text || !activeRoomId) return;
 
-  const now = Date.now();
-  if (!editTargetKey && text === lastSentText && now - lastSentAt < 1500) {
-    input.value = "";
-    return;
-  }
-
+  isSending = true;
   input.value = "";
+  setTimeout(() => { isSending = false; }, 500);
 
   if (editTargetKey) {
     if (isOnline && db) {
@@ -483,11 +482,10 @@ function sendMessage() {
     return;
   }
 
-  lastSentText = text;
-  lastSentAt = now;
   pushMessagePayload({ text: text }, text);
   cancelReplyOrEdit();
 }
+
 
 
 function pushMessagePayload(extra, previewText) {
