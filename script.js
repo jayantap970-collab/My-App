@@ -435,7 +435,11 @@ function renderMessages() {
       div.dataset.key = key;
       div.dataset.sig = sig;
       div.className = cls;
-      div.onclick = () => openActionSheet(key);
+            div.onclick = e => {
+        if (e.target.closest("audio")) return;
+        openActionSheet(key);
+      };
+
       div.innerHTML = buildMessageHTML(key, msg, mine);
       box.appendChild(div);
       addedNew = true;
