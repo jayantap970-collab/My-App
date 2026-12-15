@@ -932,10 +932,12 @@ function logoutUser() {
   location.reload();
 }
 
-$("msgInput").addEventListener("keypress", e => {
-  if (e.key === "Enter") sendMessage();
+$("msgInput").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.repeat) {
+    e.preventDefault();
+    sendMessage();
+  }
 });
-
 
 // Scroll korle page reload bondho korar code
 let touchStartY = 0;
