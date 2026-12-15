@@ -1090,3 +1090,26 @@ html, body, .app-container, .screen, .tab-content, .chat-box {
   overscroll-behavior-y: none;
   overscroll-behavior: none;
 }
+.input-area {
+  padding: 8px;
+  gap: 4px;
+}
+
+.input-area .icon-btn {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+.input-area input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 10px 12px;
+}
+
+.send-btn {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
