@@ -266,7 +266,8 @@ function openChat(meta) {
   if (typingRef) { typingRef.off(); typingRef = null; }
   $("chatBox").innerHTML = "";
   lastChatSearch = "";
-
+  seenSentKeys.clear();
+  
   activeRoomId = meta.roomId;
   activeChatMeta = meta;
 
