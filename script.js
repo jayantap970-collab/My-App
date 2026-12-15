@@ -261,6 +261,15 @@ function startNewChat() {
 
 // ==================== 4. CHAT SCREEN ====================
 function openChat(meta) {
+  if (messagesRef) { messagesRef.off(); messagesRef = null; }
+  if (presenceRef) { presenceRef.off(); presenceRef = null; }
+  if (typingRef) { typingRef.off(); typingRef = null; }
+  $("chatBox").innerHTML = "";
+  lastChatSearch = "";
+
+  activeRoomId = meta.roomId;
+  activeChatMeta = meta;
+
   activeRoomId = meta.roomId;
   activeChatMeta = meta;
   cancelReplyOrEdit();
