@@ -932,7 +932,10 @@ function logoutUser() {
   location.reload();
 }
 
-$("msgInput").addEventListener("keypress", e => {
+$("msgInput").addEventListener("$("msgInput").addEventListener("keypress", e => {
+  if (e.key === "Enter") sendMessage();
+});
+", e => {
   if (e.key === "Enter") sendMessage();
 });
 // Scroll korle page reload bondho korar code
