@@ -556,6 +556,11 @@ function pushMessagePayload(extra, previewText) {
           unread: prev + 1
         });
       });
+            if (activeChatMeta.partnerId) {
+        const pushMsg = payload.text || (payload.image ? "Photo" : (payload.audio ? "Voice message" : "New message"));
+        sendPushNotification(activeChatMeta.partnerId, currentUser.name, pushMsg);
+      }
+
     }
     db.ref(`typing/${activeRoomId}/${currentUser.id}`).remove();
   } else {
