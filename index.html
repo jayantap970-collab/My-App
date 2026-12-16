@@ -7,6 +7,18 @@
   <link rel="stylesheet" href="style.css" />
     <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: "9c94d795-9106-4ff1-9bcc-d97c08a10c22",
+      serviceWorkerParam: { scope: "/My-App/" },
+      serviceWorkerPath: "My-App/OneSignalSDKWorker.js"
+    });
+  });
+</script>
+
 </head>
 <body>
 <!-- ==================== CLEAN SPLASH ANIMATION ==================== -->
