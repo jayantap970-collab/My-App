@@ -1670,8 +1670,14 @@ function registerPushUser(myUserId) {
   window.OneSignalDeferred = window.OneSignalDeferred || [];
   OneSignalDeferred.push(async function(OneSignal) {
     await OneSignal.login(String(myUserId));
+    if (Notification.permission === "granted") {
+      await OneSignal.User.PushSubscription.optIn();
+    } else {
+      await OneSignal.Slidedown.promptPush({ force: true });
+    }
   });
 }
+
 
 // 2. Message pathale bondhur phone-e push notification pathabe
 async function sendPushNotification(toUserId, senderName, messageText) {
