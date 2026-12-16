@@ -1659,3 +1659,27 @@ if (sendBtnEl) {
 })();
 
 initApp();
+// 1. User login korle tar ID OneSignal-e link korbe
+function registerPushUser(myUserId) {
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.login(String(myUserId));
+  });
+}
+
+// 2. Message pathale bondhur phone-e push notification pathabe
+async function sendPushNotification(toUserId, senderName, messageText) {
+  try {
+    await fetch("https://mychat-push.jayantap970.workers.dev", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        toUserId: String(toUserId),
+        title: senderName,
+        message: messageText
+      })
+    });
+  } catch (err) {
+    console.error("Push error:", err);
+  }
+}
