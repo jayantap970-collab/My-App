@@ -1566,6 +1566,12 @@ function logoutUser() {
     db.ref("users/" + currentUser.id).update({ online: false, lastSeen: getTime() });
   }
   localStorage.removeItem("mc_user");
+    localStorage.removeItem("mc_saved_login");
+  document.cookie = "mc_saved_login=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/";
+  document.cookie = "mc_saved_login=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/My-App/";
+  document.cookie = "mc_saved_login=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0";
+  try { if (window.OneSignalDeferred) OneSignalDeferred.push(os => os.logout()); } catch (e) {}
+
   location.reload();
 }
 
