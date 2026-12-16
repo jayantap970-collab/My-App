@@ -99,6 +99,9 @@ function registerUser() {
 
 function startSession() {
   $("homeScreen").classList.remove("hidden");
+    const navBar = $("nav-chats") && ($("nav-chats").closest("nav, .bottom-nav, #bottomNav") || $("nav-chats").parentElement);
+  if (navBar) { navBar.classList.remove("hidden"); navBar.style.display = ""; }
+
   updateProfileUI();
 if (currentUser && currentUser.id) registerPushUser(currentUser.id);
 
