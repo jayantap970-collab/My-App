@@ -100,6 +100,7 @@ function registerUser() {
 function startSession() {
   $("homeScreen").classList.remove("hidden");
   updateProfileUI();
+if (currentUser && currentUser.id) registerPushUser(currentUser.id);
 
   if (isOnline && db) {
     setupOnlinePresence();
